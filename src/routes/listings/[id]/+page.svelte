@@ -1,5 +1,33 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
+	import ConfirmationModal from '../../../Components/ConfirmationModal.svelte';
+	import { supabase } from '$lib/supabaseClient';
+
+	let showModal = $state(false);
+
+	async function applyForJob() {
+		let user = await supabase.auth.getUser();
+		// check if user already applied to job
+		const { data: existingApplications, error: checkError } = await supabase
+			.from('job_applications')
+			.select('*')
+			.eq('job', data.listing.id)
+			.eq('applicant', user.data.user?.id);
+		console.log(existingApplications?.length);
+		if (existingApplications.length > 0) {
+			alert('You have already applied for this job.');
+			showModal = false;
+			return;
+		}
+		const { data: insertData, error } = await supabase.from('job_applications').insert({
+			job: data.listing.id,
+			applicant: user.data.user?.id
+		});
+		if (!error) {
+			alert('You have successfully applied for the job.');
+		}
+		showModal = false;
+	}
 
 	let { data }: PageProps = $props();
 </script>
@@ -20,7 +48,15 @@
 		<h1 class="my-2 text-xl">{data.listing.payment}</h1>
 	</div>
 	<button
+		onclick={() => (showModal = true)}
 		class="bg-secondary border-secondary hover:text-secondary absolute bottom-5 left-1/2 -translate-x-1/2 cursor-pointer rounded-md border-2 px-12 py-2 align-middle font-bold text-white transition ease-in hover:bg-transparent"
 		>Apply</button
 	>
 </div>
+
+<ConfirmationModal
+	show={showModal}
+	message="Do you really want to apply for this job?"
+	onConfirm={applyForJob}
+	onCancel={() => (showModal = false)}
+/>

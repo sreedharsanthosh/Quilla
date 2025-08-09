@@ -10,7 +10,37 @@
 	import profile from '../../assets/profile.png';
 	import { inview } from 'svelte-inview';
 	import { fly } from 'svelte/transition';
+	import ConfirmationModal from '../../Components/ConfirmationModal.svelte';
 
+	let showModal = $state(false);
+
+	async function apply() {
+		let user = await supabase.auth.getUser();
+		// check if user already applied to job
+		const { data: existingApplications, error: checkError } = await supabase
+			.from('job_applications')
+			.select('*')
+			.eq('job', selectedListing)
+			.eq('applicant', user.data.user?.id);
+
+		if (existingApplications.length > 0) {
+			alert('You have already applied for this job.');
+			showModal = false;
+			return;
+		}
+
+		const { data: insertData, error } = await supabase.from('job_applications').insert({
+			job: selectedListing,
+			applicant: user.data.user?.id
+		});
+		if (!error) {
+			alert('You have successfully applied for the job.');
+		}
+
+		showModal = false;
+	}
+
+	let selectedListing = $state(null);
 	let isInViewMap = $state({});
 
 	let listings = $state([]);
@@ -67,6 +97,10 @@
 				<h1>Deadline: {listing.deadline}</h1>
 				<div class="my-5 flex">
 					<button
+						onclick={() => {
+							selectedListing = listing.id;
+							showModal = true;
+						}}
 						class="bg-secondary border-secondary hover:text-secondary mr-8 cursor-pointer rounded-md border-1 px-8 py-2 text-white duration-200 hover:bg-transparent"
 						>Apply</button
 					>
@@ -90,6 +124,13 @@
 		{/each}
 	</div>
 </div>
+
+<ConfirmationModal
+	show={showModal}
+	message="Do you really want to apply for this job?"
+	onConfirm={apply}
+	onCancel={() => (showModal = false)}
+/>
 
 {#if page.state.selected}
 	<Modal onclose={() => history.back()}>
