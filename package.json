@@ -32,6 +32,7 @@
 	"dependencies": {
 		"@supabase/supabase-js": "^2.49.4",
 		"supabase": "^2.22.12",
-		"svelte-inview": "^4.0.4"
+		"svelte-inview": "^4.0.4",
+		"zod": "^4.0.17"
 	}
 }

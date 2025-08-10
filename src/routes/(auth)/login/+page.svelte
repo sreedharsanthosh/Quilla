@@ -1,22 +1,50 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { supabase } from '$lib/supabaseClient';
-	import { redirect } from '@sveltejs/kit';
+	import { z } from 'zod';
+	import Alert from '../../../Components/Alert.svelte';
 
 	let email = $state('');
 	let password = $state('');
+	let error = $state('');
+
+	const User = z.object({
+		email: z.string().email(),
+		password: z.string().min(8, { message: 'password must be atleast 8 characters long' })
+	});
+
+	const validate = (data: { email: string; password: string }) => {
+		let parseResult = User.safeParse(data);
+		if (!parseResult.success) {
+			const flattened = parseResult.error.flatten().fieldErrors;
+			flattened.email
+				? (error = flattened.email[0])
+				: (error = flattened.password?.[0] ?? 'Unknown error');
+			setTimeout(() => {
+				error = '';
+			}, 4000);
+		}
+	};
 
 	const handleSubmit = async (e: any) => {
-		e.preventDefault();
-		const { data, error } = await supabase.auth.signInWithPassword({
+		await validate({
 			email: email,
 			password: password
 		});
-		if (data) {
-			console.log(data);
-			goto('/');
-		} else {
-			console.log(error);
+		if (!error) {
+			console.log('here reached');
+			const { data, error: loginError } = await supabase.auth.signInWithPassword({
+				email: email,
+				password: password
+			});
+			loginError ? (error = loginError.message) : goto('/');
+			setTimeout((error = ''), 4000);
+			if (!data.user) {
+				error = 'Login failed. Please check your credentials.';
+				setTimeout(() => {
+					error = '';
+				}, 4000);
+			}
 		}
 	};
 </script>
@@ -57,4 +85,7 @@
 		>
 		<h1 class="my-4 text-center">Don't have an account? <a href="/signup">Create one</a></h1>
 	</form>
+	{#if error}
+		<Alert message={error} />
+	{/if}
 </div>

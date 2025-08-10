@@ -1,23 +1,68 @@
-<script>
+<script lang="ts">
 	import { goto } from '$app/navigation';
 	import { supabase } from '$lib/supabaseClient';
+	import { z } from 'zod';
+	import Alert from '../../../Components/Alert.svelte';
+	import { parse } from 'svelte/compiler';
 
 	let email = $state('');
 	let password = $state('');
 	let username = $state('');
+	let error = $state('');
+
+	const User = z.object({
+		email: z.email(),
+		password: z.string().min(8, { message: 'password must be at least 8 characters long' }),
+		username: z.string().min(3, { message: 'username must be at least 3 characters long' })
+	});
+
+	const validate = (data: { email: string; password: string; username: string }) => {
+		let parseResult = User.safeParse(data);
+		console.log(parseResult);
+		if (!parseResult.success) {
+			const flattened = parseResult.error.flatten().fieldErrors;
+			if (flattened.email) {
+				error = flattened.email[0];
+			} else if (flattened.password) {
+				error = flattened.password[0];
+			} else {
+				error = 'unknown error';
+			}
+			setTimeout(() => {
+				error = '';
+			}, 4000);
+		}
+	};
 
 	async function handleSignup() {
-		const { data, error } = await supabase.auth.signUp({
+		await validate({
 			email: email,
-			password: password
+			password: password,
+			username: username
 		});
-		if (data) {
-			const { data: user, error: err } = await supabase.from('profiles').insert({
-				user: data.user?.id,
+		if (!error) {
+			const { data, error: signUpError } = await supabase.auth.signUp({
 				email: email,
-				username: username
+				password: password
 			});
-			err ? console.error(err) : goto('/login');
+			signUpError ? (error = signUpError.message) : null;
+			if (!data.user) {
+				error = 'Signup failed. Maybe user already exist?.';
+				setTimeout(() => {
+					error = '';
+				}, 4000);
+				return;
+			}
+			console.log(data);
+			if (data.user) {
+				const { data: enteredUser, error: profileError } = await supabase.from('profiles').insert({
+					user: data.user?.id,
+					username: username,
+					email: email
+				});
+				profileError ? (error = profileError.message) : goto('/login');
+			}
+			setTimeout((error = ''), 4000);
 		}
 	}
 </script>
@@ -69,4 +114,7 @@
 		>
 		<h1 class="my-4 text-center">Already have an account? <a href="/login">Log in</a></h1>
 	</form>
+	{#if error}
+		<Alert message={error} />
+	{/if}
 </div>

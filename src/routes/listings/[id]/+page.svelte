@@ -1,4 +1,5 @@
 <script lang="ts">
+	//@ts-nocheck
 	import type { PageProps } from './$types';
 	import ConfirmationModal from '../../../Components/ConfirmationModal.svelte';
 	import { supabase } from '$lib/supabaseClient';
